@@ -298,6 +298,27 @@ fn test_default_app_latest_distro() {
     );
 }
 
+// Test that a `.ruby-version` series installs its newest release when `Gemfile.lock` has no Ruby version
+#[test]
+#[ignore = "integration test"]
+fn test_ruby_version_file_series() {
+    let mut config = amd_arm_builder_config("heroku/builder:24", "tests/fixtures/default_ruby");
+    config.app_dir_preprocessor(|app_dir| {
+        fs::write(app_dir.join(".ruby-version"), "3.3\n").unwrap();
+    });
+
+    TestRunner::default().build(config, |context| {
+        println!("{}", context.pack_stdout);
+        assert_contains_match!(
+            context.pack_stdout,
+            r"Ruby version `3\.3\.\d+` from `\.ruby-version`"
+        );
+
+        let command_output = context.run_shell_command("ruby -e 'puts RUBY_VERSION'");
+        assert_contains_match!(command_output.stdout, r"^3\.3\.\d+");
+    });
+}
+
 #[test]
 #[ignore = "integration test"]
 fn test_jruby_app() {

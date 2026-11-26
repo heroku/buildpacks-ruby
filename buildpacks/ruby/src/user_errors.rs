@@ -1,3 +1,4 @@
+use crate::ruby_version::RubyVersionFileError;
 use crate::{DetectError, RubyBuildpackError};
 use bullet_stream::{global::print, style};
 use fun_run::CmdError;
@@ -122,6 +123,56 @@ fn log_our_error(error: RubyBuildpackError) {
 
                 For more information:
                 {git_branch_url}
+            "});
+        }
+        RubyBuildpackError::RubyVersionFileRead(path, error) => {
+            print::bullet(format!(
+                "Could not read {}, details:",
+                style::value(path.to_string_lossy())
+            ));
+            print::sub_bullet(error.to_string());
+            print::error(formatdoc! {"
+                Error: `.ruby-version` found with error
+
+                There was an error trying to read the contents of the application's `.ruby-version`.
+                The buildpack cannot continue if the `.ruby-version` file is unreadable.
+
+                Debug using the above information and try again.
+            "});
+        }
+        RubyBuildpackError::RubyVersionFileError(error) => {
+            let supported_series = crate::ruby_version::supported_series();
+            let reason = match error {
+                RubyVersionFileError::NoVersion => {
+                    String::from("The `.ruby-version` file does not contain a Ruby version.")
+                }
+                RubyVersionFileError::MultipleVersions(versions) => format!(
+                    "The `.ruby-version` file contains more than one Ruby version: {}",
+                    versions.join(", ")
+                ),
+                RubyVersionFileError::InvalidVersion(version) => format!(
+                    "The `.ruby-version` file contains `{version}`, which is not a Ruby version this \
+                     buildpack can install."
+                ),
+                RubyVersionFileError::UnsupportedSeries { major, minor } => format!(
+                    "The `.ruby-version` file asks for the newest Ruby {major}.{minor}, but this \
+                     buildpack only resolves the series {supported_series}."
+                ),
+            };
+            print::error(formatdoc! {"
+                Error: Invalid `.ruby-version`
+
+                {reason}
+
+                Use a single line with either an exact version such as `3.4.13`, or a
+                series such as `3.4` to always get its newest release. Supported series:
+                {supported_series}
+
+                Alternatively, remove `.ruby-version` and lock the Ruby version in `Gemfile.lock`
+                with `bundle update --ruby`.
+
+                Supported ruby versions:
+                {ruby_versions_url}
             "});
         }
         RubyBuildpackError::RubyInstallError(error) => {

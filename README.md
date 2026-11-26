@@ -43,7 +43,11 @@ For more details you can view the [Ruby buildpack's specification](docs/applicat
 
 ### Ruby version
 
-To select a Ruby version, specify it in your `Gemfile` like this:
+To select a Ruby version, lock it in your `Gemfile.lock`, or write it to a `.ruby-version` file.
+
+#### `Gemfile.lock`
+
+Specify a Ruby version in your `Gemfile` like this:
 
 ```ruby
 ruby "3.3.0"
@@ -62,7 +66,27 @@ RUBY VERSION
    ruby 3.3.0p0
 ```
 
-If no Ruby version is found in the `Gemfile.lock` a default version of Ruby will be provided. We highly suggest specifying a version to prevent surprise changes.
+#### `.ruby-version`
+
+When the `Gemfile.lock` has no Ruby version, the buildpack reads a `.ruby-version` file in the root of your project, the file that rbenv, chruby, mise and rv read too. It contains either an exact version:
+
+```
+3.4.13
+```
+
+or a series:
+
+```
+3.4
+```
+
+A series installs the newest release of that series the buildpack knows about, so every deploy picks up the latest patch and security release. A `ruby-` prefix (`ruby-3.4`) is accepted.
+
+If the `Gemfile.lock` has a Ruby version too, the `Gemfile.lock` wins, and the build warns when the two disagree.
+
+#### Default
+
+If no Ruby version is found in the `Gemfile.lock` or a `.ruby-version` file, a default version of Ruby will be provided. We highly suggest specifying a version to prevent surprise changes.
 
 ### Bundler version
 

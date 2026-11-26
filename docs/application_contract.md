@@ -23,7 +23,13 @@ Once an application has passed the detect phase, the build phase will execute to
 
 - Ruby version:
   - Given a `Gemfile.lock` with an explicit Ruby version, we will install that Ruby version.
-  - Given a `Gemfile.lock` without an explicit Ruby version, we will install a default Ruby version.
+  - Given a `Gemfile.lock` with an explicit Ruby version and a `.ruby-version` file that it does not satisfy, we will install the `Gemfile.lock` version and warn.
+  - Given a `Gemfile.lock` without an explicit Ruby version and a `.ruby-version` file with an exact version (i.e. `3.4.13`), we will install that Ruby version.
+  - Given a `Gemfile.lock` without an explicit Ruby version and a `.ruby-version` file with a series (i.e. `3.4`), we will install the newest release of that series known to the buildpack.
+    - When a newer release of that series is added to the buildpack, applications will receive it on their next deployment.
+    - A series without a known release fails the build.
+  - Given a `Gemfile.lock` without an explicit Ruby version and a `.ruby-version` file that cannot be parsed, the build fails.
+  - Given a `Gemfile.lock` without an explicit Ruby version and no `.ruby-version` file, we will install a default Ruby version.
     - When the default value changes, applications without an explicit Ruby version will receive the updated version on their next deployment.
   - We will reinstall Ruby if your distribution name or version (operating system) changes.
   - We will reinstall Ruby if your CPU architecture (i.e. amd64) changes.

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Read the Ruby version from `.ruby-version` when `Gemfile.lock` has none. A series such as `4.0` installs its newest release. ([#557](https://github.com/heroku/buildpacks-ruby/pull/557))
+
 ## [13.0.1] - 2026-11-19
 
 ### Changed

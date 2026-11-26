@@ -10,6 +10,7 @@ use core::str::FromStr;
 use fs_err as fs;
 use fs_err::PathExt;
 use fun_run::CmdError;
+use indoc::formatdoc;
 use layers::ruby_install_layer::RubyInstallError;
 use libcnb::Platform;
 use libcnb::build::{BuildContext, BuildResult, BuildResultBuilder};
@@ -26,6 +27,7 @@ mod gem_list;
 mod layers;
 mod rake_status;
 mod rake_task_detect;
+mod ruby_version;
 mod steps;
 mod target_id;
 mod user_errors;
@@ -40,7 +42,7 @@ use ureq as _;
 use crate::target_id::OsDistribution;
 
 const DEFAULT_BUNDLER_VERSION: &str = "2.5.23";
-const DEFAULT_RUBY_VERSION: &str = "3.4.13";
+const DEFAULT_RUBY_VERSION: &str = ruby_version::LATEST_RUBY_3_4;
 
 struct RubyBuildpack;
 
@@ -138,7 +140,22 @@ impl Buildpack for RubyBuildpack {
             .map_err(|error| RubyBuildpackError::MissingGemfileLock(lockfile, error))?;
         let gemfile_lock = GemfileLock::from_str(&lockfile_contents).expect("Infallible");
         let bundler_version = gemfile_lock.resolve_bundler(DEFAULT_BUNDLER_VERSION);
-        let ruby_version = gemfile_lock.resolve_ruby(DEFAULT_RUBY_VERSION);
+        let ruby_version_file = context.app_dir.join(".ruby-version");
+        let ruby_version_file_contents = match fs_err::read_to_string(&ruby_version_file) {
+            Ok(contents) => Some(contents),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => Err(RubyBuildpackError::RubyVersionFileRead(
+                ruby_version_file,
+                error,
+            ))?,
+        };
+        let selected_ruby = ruby_version::select(
+            &gemfile_lock.ruby_version,
+            ruby_version_file_contents.as_deref(),
+            DEFAULT_RUBY_VERSION,
+        )
+        .map_err(RubyBuildpackError::RubyVersionFileError)?;
+        let ruby_version = selected_ruby.version.clone();
         tracing::info!(
             // Bundler version the app is asking for i.e. "2.6.7"
             cnb.ruby.bundler.version = bundler_version.to_string(),
@@ -148,8 +165,8 @@ impl Buildpack for RubyBuildpack {
             // Ruby version the app is asking for i.e. "3.4.2" for MRI or "2.5.7-jruby-9.2.13.0" for jruby
             cnb.ruby.runtime.version = ruby_version.to_string(),
             // Where the Ruby version came from
-            // Either "Gemfile.lock" or "default"
-            cnb.ruby.runtime.sourced_from = gemfile_lock.ruby_source()
+            // Either "Gemfile.lock", ".ruby-version" or "default"
+            cnb.ruby.runtime.sourced_from = selected_ruby.origin.to_string()
         );
 
         // ## Install executable ruby version
@@ -157,8 +174,18 @@ impl Buildpack for RubyBuildpack {
             print::bullet(format!(
                 "Ruby version {} from {}",
                 style::value(ruby_version.to_string()),
-                style::value(gemfile_lock.ruby_source())
+                style::value(selected_ruby.origin.to_string())
             ));
+            if let Some(ignored_request) = &selected_ruby.ignored_request {
+                print::warning(formatdoc! {"
+                    Warning: `.ruby-version` does not match `Gemfile.lock`
+
+                    The `.ruby-version` file asks for Ruby {ignored_request}, but `Gemfile.lock`
+                    locks Ruby {ruby_version}. The version from `Gemfile.lock` will be installed.
+
+                    Change `.ruby-version` or run `bundle update --ruby` so that both agree.
+                "});
+            }
             let layer_env = layers::ruby_install_layer::call(
                 &context,
                 &layers::ruby_install_layer::Metadata {
@@ -270,6 +297,8 @@ pub(crate) enum RubyBuildpackError {
     GemListGetError(CmdError),
     RubyInstallError(RubyInstallError),
     MissingGemfileLock(std::path::PathBuf, std::io::Error),
+    RubyVersionFileRead(std::path::PathBuf, std::io::Error),
+    RubyVersionFileError(ruby_version::RubyVersionFileError),
     InAppDirCacheError(CacheError),
     BundleInstallCommandError(CmdError),
     RakeAssetsPrecompileFailed(CmdError),

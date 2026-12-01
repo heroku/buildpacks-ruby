@@ -7,7 +7,6 @@ use libcnb::build::BuildContext;
 use libcnb::data::layer::LayerName;
 use libcnb::layer::{CachedLayerDefinition, InvalidMetadataAction, RestoredLayerAction};
 use serde::{Deserialize, Serialize};
-use std::fs::FileTimes;
 use std::path::Path;
 use std::path::PathBuf;
 use walkdir::WalkDir;
@@ -362,13 +361,13 @@ fn copy_mtime_r(from: &Path, to_path: &Path) -> Result<(), CacheError> {
                 error,
             })?;
 
-        std::fs::set_times(to_path.join(relative), FileTimes::new().set_modified(mtime)).map_err(
-            |error| CacheError::Mtime {
+        fs::File::open(to_path.join(relative))
+            .and_then(|file| file.set_modified(mtime))
+            .map_err(|error| CacheError::Mtime {
                 from: entry.path().to_path_buf(),
                 to_path: to_path.join(relative),
                 error,
-            },
-        )?;
+            })?;
     }
     Ok(())
 }

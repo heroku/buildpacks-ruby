@@ -25,6 +25,8 @@ disallowed-methods = [
     { path = "std::fs::remove_file", replacement = "fs_err::remove_file" },
     { path = "std::fs::rename", replacement = "fs_err::rename" },
     { path = "std::fs::set_permissions", replacement = "fs_err::set_permissions" },
+    { path = "std::fs::set_times", reason = "Use fs_err::File::open(path)?.set_times(times)" },
+    { path = "std::fs::set_times_nofollow", reason = "Opening a file follows symlinks. If you need nofollow, #[expect] this lint and put the path in the error" },
     { path = "std::fs::soft_link", replacement = "fs_err::soft_link" },
     { path = "std::fs::symlink_metadata", replacement = "fs_err::symlink_metadata" },
     { path = "std::fs::write", replacement = "fs_err::write" },

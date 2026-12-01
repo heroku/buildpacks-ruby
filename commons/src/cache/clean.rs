@@ -184,12 +184,14 @@ mod tests {
 
         touch_file(&dir.join("z_older"), |a| {
             touch_file(&dir.join("a_newer"), |b| {
-                let unix_seconds = |secs| {
-                    std::fs::FileTimes::new()
+                let set_mtime = |path, secs| {
+                    fs::File::open(path)
+                        .unwrap()
                         .set_modified(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+                        .unwrap();
                 };
-                std::fs::set_times(a, unix_seconds(0)).unwrap();
-                std::fs::set_times(b, unix_seconds(1)).unwrap();
+                set_mtime(a, 0);
+                set_mtime(b, 1);
 
                 let overage = lru_files_above_limit(&dir, mib(0)).unwrap();
                 assert_eq!(overage.files, vec![a.clone(), b.clone()]);

@@ -562,11 +562,10 @@ mod tests {
         };
 
         fs::write(app_path.join(filename), "catbus").unwrap();
-        std::fs::set_times(
-            app_path.join(filename),
-            FileTimes::new().set_modified(mtime),
-        )
-        .unwrap();
+        fs::File::open(app_path.join(filename))
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
 
         store.save().unwrap();
 
@@ -608,11 +607,10 @@ mod tests {
         };
 
         fs::write(app_path.join(filename), "catbus").unwrap();
-        std::fs::set_times(
-            app_path.join(filename),
-            FileTimes::new().set_modified(mtime),
-        )
-        .unwrap();
+        fs::File::open(app_path.join(filename))
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
 
         store.save().unwrap();
 

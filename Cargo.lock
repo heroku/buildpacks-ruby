@@ -247,7 +247,6 @@ dependencies = [
  "cache_diff",
  "const-hex",
  "fancy-regex 0.20.2",
- "filetime",
  "fs-err",
  "fs_extra",
  "glob",

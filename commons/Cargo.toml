@@ -22,10 +22,8 @@ sha2 = "0.11"
 tempfile = "3"
 thiserror = "2"
 walkdir = "2"
-filetime = "0.2"
 magic_migrate.workspace = true
 toml = "1"
 
 [dev-dependencies]
 bullet_stream.workspace = true
-filetime = "0.2"

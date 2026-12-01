@@ -130,6 +130,7 @@ mod tests {
     use crate::cache::mib;
 
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn test_grabs_files() {
@@ -184,8 +185,18 @@ mod tests {
 
         touch_file(&dir.join("z_older"), |a| {
             touch_file(&dir.join("a_newer"), |b| {
-                filetime::set_file_mtime(a, filetime::FileTime::from_unix_time(0, 0)).unwrap();
-                filetime::set_file_mtime(b, filetime::FileTime::from_unix_time(1, 0)).unwrap();
+                std::fs::set_times(
+                    a,
+                    std::fs::FileTimes::new()
+                        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(0)),
+                )
+                .unwrap();
+                std::fs::set_times(
+                    b,
+                    std::fs::FileTimes::new()
+                        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1)),
+                )
+                .unwrap();
 
                 let overage = lru_files_above_limit(&dir, mib(0)).unwrap();
                 assert_eq!(overage.files, vec![a.clone(), b.clone()]);

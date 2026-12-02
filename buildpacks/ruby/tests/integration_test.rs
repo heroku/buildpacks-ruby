@@ -6,7 +6,7 @@
 use fs_err as fs;
 use indoc::{formatdoc, indoc};
 use libcnb_test::{
-    BuildpackReference, ContainerConfig, ContainerContext, TestRunner, assert_contains,
+    BuildpackReference, ContainerConfig, ContainerContext, PackResult, TestRunner, assert_contains,
     assert_contains_match, assert_empty, assert_not_contains,
 };
 use pretty_assertions::assert_eq;
@@ -66,6 +66,39 @@ fn test_migrating_metadata_or_layer_names() {
                 );
             },
         );
+    });
+}
+
+#[test]
+#[ignore = "integration test"]
+fn test_ssl_cert_env_vars_set_the_trust_store() {
+    let ssl_cert_config = |file: &str, dir: &str| {
+        let mut config = amd_arm_builder_config("heroku/builder:24", "tests/fixtures/default_ruby");
+        config.env("SSL_CERT_FILE", file).env("SSL_CERT_DIR", dir);
+        config
+    };
+
+    let mut empty_trust_store = ssl_cert_config("/dev/null", "/nonexistent");
+    empty_trust_store.expected_pack_result(PackResult::Failure);
+    TestRunner::default().build(empty_trust_store, |context| {
+        println!("{}", context.pack_stdout);
+        assert_contains!(
+            context.pack_stdout,
+            "Error downloading: HTTP error while downloading file"
+        );
+    });
+
+    TestRunner::default().build(
+        ssl_cert_config("/etc/ssl/certs/ca-certificates.crt", "/nonexistent"),
+        |context| {
+            println!("{}", context.pack_stdout);
+            assert_contains!(context.pack_stdout, "Installing puma");
+        },
+    );
+
+    TestRunner::default().build(ssl_cert_config("/dev/null", "/etc/ssl/certs"), |context| {
+        println!("{}", context.pack_stdout);
+        assert_contains!(context.pack_stdout, "Installing puma");
     });
 }
 

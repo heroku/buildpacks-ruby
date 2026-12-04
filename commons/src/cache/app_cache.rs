@@ -354,20 +354,20 @@ fn copy_mtime_r(from: &Path, to_path: &Path) -> Result<(), CacheError> {
         let mtime = entry
             .metadata()
             .map_err(std::io::Error::other)
-            .map(|metadata| filetime::FileTime::from_last_modification_time(&metadata))
+            .and_then(|metadata| metadata.modified())
             .map_err(|error| CacheError::Mtime {
                 from: entry.path().to_path_buf(),
                 to_path: to_path.join(relative),
                 error,
             })?;
 
-        filetime::set_file_mtime(to_path.join(relative), mtime).map_err(|error| {
-            CacheError::Mtime {
+        fs::File::open(to_path.join(relative))
+            .and_then(|file| file.set_modified(mtime))
+            .map_err(|error| CacheError::Mtime {
                 from: entry.path().to_path_buf(),
                 to_path: to_path.join(relative),
                 error,
-            }
-        })?;
+            })?;
     }
     Ok(())
 }
@@ -422,9 +422,9 @@ fn is_empty_dir(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filetime::FileTime;
     use libcnb::data::layer_name;
     use std::str::FromStr;
+    use std::time::{Duration, SystemTime};
 
     #[test]
     fn test_to_layer_name() {
@@ -543,7 +543,7 @@ mod tests {
 
     #[test]
     fn mtime_preserved_keep_path_build_only() {
-        let mtime = FileTime::from_unix_time(1000, 0);
+        let mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
         let tmpdir = tempfile::tempdir().unwrap();
         let filename = "totoro.txt";
         let app_path = tmpdir.path().join("app");
@@ -561,13 +561,16 @@ mod tests {
         };
 
         fs::write(app_path.join(filename), "catbus").unwrap();
-        filetime::set_file_mtime(app_path.join(filename), mtime).unwrap();
+        fs::File::open(app_path.join(filename))
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
 
         store.save().unwrap();
 
         // Cache file mtime should match app file mtime
         let actual = fs::metadata(cache_path.join(filename))
-            .map(|metadata| FileTime::from_last_modification_time(&metadata))
+            .and_then(|metadata| metadata.modified())
             .unwrap();
         assert_eq!(mtime, actual);
 
@@ -578,14 +581,14 @@ mod tests {
 
         // App path mtime should match cache file mtime
         let actual = fs::metadata(app_path.join(filename))
-            .map(|metadata| FileTime::from_last_modification_time(&metadata))
+            .and_then(|metadata| metadata.modified())
             .unwrap();
         assert_eq!(mtime, actual);
     }
 
     #[test]
     fn mtime_preserved_keep_path_runtime() {
-        let mtime = FileTime::from_unix_time(1000, 0);
+        let mtime = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
         let tmpdir = tempfile::tempdir().unwrap();
         let filename = "totoro.txt";
         let app_path = tmpdir.path().join("app");
@@ -603,13 +606,16 @@ mod tests {
         };
 
         fs::write(app_path.join(filename), "catbus").unwrap();
-        filetime::set_file_mtime(app_path.join(filename), mtime).unwrap();
+        fs::File::open(app_path.join(filename))
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
 
         store.save().unwrap();
 
         // Cache file mtime should match app file mtime
         let actual = fs::metadata(cache_path.join(filename))
-            .map(|metadata| FileTime::from_last_modification_time(&metadata))
+            .and_then(|metadata| metadata.modified())
             .unwrap();
         assert_eq!(mtime, actual);
 
@@ -621,7 +627,7 @@ mod tests {
 
         // App path mtime should match cache file mtime
         let actual = fs::metadata(app_path.join(filename))
-            .map(|metadata| FileTime::from_last_modification_time(&metadata))
+            .and_then(|metadata| metadata.modified())
             .unwrap();
         assert_eq!(mtime, actual);
     }

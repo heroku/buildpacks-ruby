@@ -73,7 +73,7 @@ fn test_migrating_metadata_or_layer_names() {
 #[ignore = "integration test"]
 fn test_ssl_cert_env_vars_set_the_trust_store() {
     let ssl_cert_config = |file: &str, dir: &str| {
-        let mut config = amd_arm_builder_config("heroku/builder:24", "tests/fixtures/default_ruby");
+        let mut config = amd_arm_builder_config("heroku/builder:26", "tests/fixtures/default_ruby");
         config.env("SSL_CERT_FILE", file).env("SSL_CERT_DIR", dir);
         config
     };
@@ -360,7 +360,7 @@ DEPENDENCIES
     )
     .unwrap();
 
-    let mut config = amd_arm_builder_config("heroku/builder:24", &app_dir.path().to_string_lossy());
+    let mut config = amd_arm_builder_config("heroku/builder:26", &app_dir.path().to_string_lossy());
 
     TestRunner::default().build(
         config
@@ -383,7 +383,7 @@ DEPENDENCIES
 #[ignore = "integration test"]
 fn test_ruby_app_with_yarn_app() {
     TestRunner::default().build(
-        amd_arm_builder_config("heroku/builder:22", "tests/fixtures/yarn-ruby-app")
+        amd_arm_builder_config("heroku/builder:26", "tests/fixtures/yarn-ruby-app")
         .buildpacks([
             BuildpackReference::Other(String::from("heroku/nodejs")),
             BuildpackReference::CurrentCrate,

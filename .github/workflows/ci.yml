@@ -135,3 +135,21 @@ jobs:
           name: "llvm-cov-html-${{github.event.repository.name}}-${{github.sha}}"
           path: "target/llvm-cov/html"
           if-no-files-found: "error"
+
+  notify-scheduled-failure:
+    name: Notify Slack of scheduled run failure
+    needs: [lint, unit-test, integration-test, print-pack-getting-started-output, unit-test-coverage]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Notify Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.CI_FAILURE_WEBHOOK_URL }}
+          MESSAGE: "Scheduled CI failed: ${{ github.repository }}"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -sS --fail-with-body --retry 3 --retry-all-errors --max-time 30 \
+            -X POST "$SLACK_WEBHOOK_URL" \
+            -H 'Content-type: application/json' \
+            --data "$(jq -n --arg msg "$MESSAGE" --arg url "$RUN_URL" '{message: $msg, run_url: $url}')"

@@ -508,9 +508,9 @@ checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "fun_run"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c39db9abfa5a1c84d92da994a33084308b3254566a3c0565e0533c5e71d4b45c"
+checksum = "d18763a39d2df28f3e440acd261d47064338cde37a46da5f9a2767c4bee79b09"
 dependencies = [
  "autocfg",
  "regex",
